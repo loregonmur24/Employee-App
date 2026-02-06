@@ -1,0 +1,252 @@
+<!-- frontend-js/index.html -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Empleados</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .empleado {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .empleado h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            flex: 1;
+            margin: 0 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .depto-badge {
+            background: #e74c3c;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .loading {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>👥 Gestión de Empleados</h1>
+    
+    <div class="controls">
+        <button onclick="cargarEmpleados()">🔄 Cargar Empleados</button>
+        <button onclick="verEstadisticas()">📊 Ver Estadísticas</button>
+        <select id="selectDepto" onchange="filtrarPorDepto()">
+            <option value="">Todos los departamentos</option>
+            <option value="TI">TI</option>
+            <option value="Ventas">Ventas</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Finanzas">Finanzas</option>
+            <option value="Recursos Humanos">Recursos Humanos</option>
+        </select>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-card">
+            <h3>Total Empleados</h3>
+            <p id="total-empleados">-</p>
+        </div>
+        <div class="stat-card">
+            <h3>Salario Promedio</h3>
+            <p id="salario-promedio">-</p>
+        </div>
+        <div class="stat-card">
+            <h3>Departamentos</h3>
+            <p id="total-deptos">-</p>
+        </div>
+    </div>
+    
+    <div id="empleados-container">
+        <div class="loading">Cargando empleados...</div>
+    </div>
+    
+    <script>
+        // URL de la API (asegúrate que el servidor Python esté corriendo)
+        const API_URL = 'http://localhost:5000';
+        
+        // Cargar empleados al iniciar
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarEmpleados();
+            cargarEstadisticas();
+        });
+        
+        // Función para cargar empleados
+        async function cargarEmpleados() {
+            try {
+                const response = await fetch(API_URL + '/empleados');
+                const empleados = await response.json();
+                
+                mostrarEmpleados(empleados);
+                
+            } catch (error) {
+                mostrarError('No se pudieron cargar los empleados. ¿Está corriendo el servidor Python?');
+                console.error('Error:', error);
+            }
+        }
+        
+        // Función para mostrar empleados
+        function mostrarEmpleados(empleados) {
+            const container = document.getElementById('empleados-container');
+            
+            if (empleados.length === 0) {
+                container.innerHTML = '<p class="loading">No hay empleados registrados</p>';
+                return;
+            }
+            
+            let html = '';
+            
+            empleados.forEach(emp => {
+                html += `
+                <div class="empleado">
+                    <h3>${emp.nombre} 
+                        <span class="depto-badge">${emp.departamento}</span>
+                    </h3>
+                    <p><strong>Puesto:</strong> ${emp.puesto}</p>
+                    <p><strong>Salario:</strong> $${emp.salario.toLocaleString('es-MX')}</p>
+                    <p><strong>Email:</strong> ${emp.email || 'No especificado'}</p>
+                    <button onclick="verDetalle(${emp.id})">👁️ Ver Detalle</button>
+                    <button onclick="editarEmpleado(${emp.id})">✏️ Editar</button>
+                </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        // Filtrar por departamento
+        async function filtrarPorDepto() {
+            const depto = document.getElementById('selectDepto').value;
+            
+            if (!depto) {
+                cargarEmpleados();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/empleados/departamento/${depto}`);
+                const empleados = await response.json();
+                mostrarEmpleados(empleados);
+            } catch (error) {
+                mostrarError('Error al filtrar');
+            }
+        }
+        
+        // Ver detalle de un empleado
+        async function verDetalle(id) {
+            try {
+                const response = await fetch(`${API_URL}/empleados/${id}`);
+                const empleado = await response.json();
+                
+                alert(`Detalles de ${empleado.nombre}:\n
+Puesto: ${empleado.puesto}\n
+Salario: $${empleado.salario}\n
+Departamento: ${empleado.departamento}\n
+Email: ${empleado.email || 'No especificado'}`);
+            } catch (error) {
+                alert('Error al cargar detalle');
+            }
+        }
+        
+        // Cargar estadísticas
+        async function cargarEstadisticas() {
+            try {
+                const response = await fetch(API_URL + '/estadisticas');
+                const stats = await response.json();
+                
+                document.getElementById('total-empleados').textContent = stats.total_empleados;
+                document.getElementById('salario-promedio').textContent = `$${stats.salario_promedio}`;
+                document.getElementById('total-deptos').textContent = stats.por_departamento.length;
+                
+            } catch (error) {
+                console.error('Error cargando estadísticas:', error);
+            }
+        }
+        
+        // Ver estadísticas detalladas
+        async function verEstadisticas() {
+            try {
+                const response = await fetch(API_URL + '/estadisticas');
+                const stats = await response.json();
+                
+                let mensaje = `📊 ESTADÍSTICAS\n\n`;
+                mensaje += `Total empleados: ${stats.total_empleados}\n`;
+                mensaje += `Salario promedio: $${stats.salario_promedio}\n\n`;
+                mensaje += `Por departamento:\n`;
+                
+                stats.por_departamento.forEach(depto => {
+                    mensaje += `  ${depto.departamento}: ${depto.cantidad} empleados\n`;
+                });
+                
+                alert(mensaje);
+            } catch (error) {
+                alert('Error al cargar estadísticas');
+            }
+        }
+        
+        // Función para editar (simulada por ahora)
+        function editarEmpleado(id) {
+            alert(`Editando empleado ID: ${id}\n\n(Esta función se implementará después)`);
+        }
+        
+        // Mostrar error
+        function mostrarError(mensaje) {
+            const container = document.getElementById('empleados-container');
+            container.innerHTML = `<div style="color: red; text-align: center; padding: 20px;">
+                <h3>⚠️ Error</h3>
+                <p>${mensaje}</p>
+                <p>Asegúrate de ejecutar primero: <code>python app.py</code></p>
+            </div>`;
+        }
+    </script>
+</body>
+</html>
